@@ -1,0 +1,7 @@
+# Bỏ qua thống kê ngôn ngữ cho các thư mục platform trên Github
+windows/** linguist-generated=true
+linux/** linguist-generated=true
+macos/** linguist-generated=true
+android/** linguist-generated=true
+ios/** linguist-generated=true
+web/** linguist-generated=true
