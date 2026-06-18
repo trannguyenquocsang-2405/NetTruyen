@@ -6,8 +6,10 @@ class Book {
   String author;
   String description;
   String image;
-  String category;
-  bool lock; // 🔒 true nếu sách cần xu, false nếu miễn phí
+  List<String> categories;
+  bool lock;
+  int price;
+  List<String> tags; // ➕ Thêm trường tags
 
   Book({
     required this.id,
@@ -15,8 +17,10 @@ class Book {
     required this.author,
     required this.description,
     required this.image,
-    required this.category,
-    this.lock = false, // Mặc định là sách miễn phí
+    required this.categories,
+    this.lock = false,
+    required this.price,
+    this.tags = const [], // Mặc định rỗng
   });
 
   factory Book.fromFirestore(DocumentSnapshot doc) {
@@ -28,8 +32,11 @@ class Book {
       author: data['author'] ?? 'Không rõ',
       description: data['description'] ?? '',
       image: data['imageUrl'] ?? '',
-      category: data['category'] ?? 'Không rõ',
-      lock: data['lock'] ?? false, // Đọc field lock, mặc định là false
+      categories: List<String>.from(data['categories'] ?? []),
+      lock: data['lock'] ?? false,
+      price: data['price'] ?? 0,
+      tags:
+          List<String>.from(data['tags'] ?? []), // ➕ đọc mảng tags từ Firestore
     );
   }
 
@@ -41,8 +48,10 @@ class Book {
       'author': author,
       'description': description,
       'imageUrl': image,
-      'category': category,
-      'lock': lock, // Lưu vào Firestore
+      'categories': categories,
+      'lock': lock,
+      'price': price,
+      'tags': tags, // ➕ lưu tags
     };
   }
 }

@@ -27,7 +27,8 @@ class _AttendancePageState extends State<AttendancePage> {
         .collection('users')
         .doc(userId)
         .collection('attendance')
-        .get();
+        .get()
+        .timeout(const Duration(seconds: 5));
 
     final days = snapshot.docs.map((doc) => doc.id).toSet();
 
@@ -37,38 +38,45 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Future<void> handleCheckIn() async {
-    final userId = FirebaseAuth.instance.currentUser!.uid;
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    try {
+      final userId = FirebaseAuth.instance.currentUser!.uid;
+      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
-    final docRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
-        .collection('attendance')
-        .doc(today);
-
-    final snap = await docRef.get();
-    if (!snap.exists) {
-      await docRef.set({
-        'checkedIn': true,
-        'timestamp': FieldValue.serverTimestamp(),
-      });
-
-      // cộng xu
-      await FirebaseFirestore.instance
+      final docRef = FirebaseFirestore.instance
           .collection('users')
           .doc(userId)
-          .update({'coins': FieldValue.increment(1)});
+          .collection('attendance')
+          .doc(today);
 
-      setState(() {
-        checkedInDays.add(today);
-      });
+      final snap = await docRef.get().timeout(const Duration(seconds: 5));
+      if (!snap.exists) {
+        await docRef.set({
+          'checkedIn': true,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
 
+        // cộng xu
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .update({'coins': FieldValue.increment(1)})
+            .timeout(const Duration(seconds: 5));
+
+        setState(() {
+          checkedInDays.add(today);
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Điểm danh thành công! +1 xu")),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Bạn đã điểm danh hôm nay rồi!")),
+        );
+      }
+    } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Điểm danh thành công! +1 xu")),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Bạn đã điểm danh hôm nay rồi!")),
+        SnackBar(content: Text("Lỗi khi điểm danh: $e")),
       );
     }
   }
