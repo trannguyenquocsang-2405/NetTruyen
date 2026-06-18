@@ -45,7 +45,7 @@
 *   Hiệu ứng lật thẻ mượt mà (`flip_card`), hiển thị thời gian linh hoạt (`timeago`).
 
 ### ⚙️ Quản trị viên (Admin)
-*   Phân hệ **Admin Dashboard** để quản lý nội dung truyện, người dùng và các bài đăng trên diễn đàn.
+*   Phân hệ **Admin Dashboard** để quản lý nội dung truyện, người dùng và các bài đăng trên diễn đàn _>>.
 
 ## 🛠 Công nghệ & Thư viện sử dụng
 
