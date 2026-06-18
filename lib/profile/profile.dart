@@ -141,7 +141,8 @@ class ProfilePage extends State<Profile> {
                         Navigator.pushReplacement(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const LoginRegisterPage(),
+                            builder: (_) =>
+                                const LoginRegisterPage(isLogin: true),
                           ),
                         );
                       },

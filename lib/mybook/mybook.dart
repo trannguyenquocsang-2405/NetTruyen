@@ -15,9 +15,7 @@ class MyBook extends StatefulWidget {
 }
 
 class _MyBookState extends State<MyBook> {
-  late final UserModel currentUser;
   List<Book> books = [];
-  List<bool> isExpanded = [];
   bool isLoading = true;
 
   @override
@@ -51,11 +49,12 @@ class _MyBookState extends State<MyBook> {
       );
     }).toList();
 
-    setState(() {
-      books = loadedBooks;
-      isExpanded = List.filled(books.length, false);
-      isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        books = loadedBooks;
+        isLoading = false;
+      });
+    }
   }
 
   Future<void> requestToPublish(Book book) async {
@@ -75,8 +74,137 @@ class _MyBookState extends State<MyBook> {
       'requestedAt': FieldValue.serverTimestamp(),
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã gửi yêu cầu đến quản trị viên.')),
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã gửi yêu cầu đến quản trị viên.')),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteBook(Book book) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Xác nhận xóa'),
+        content: const Text('Bạn có chắc chắn muốn xóa sách này không?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Xóa', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete != true) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('books')
+          .doc(book.id)
+          .delete();
+      await fetchUserBooks();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Xóa sách thành công')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi khi xóa sách: $e')),
+        );
+      }
+    }
+  }
+
+  void _showBookActions(BuildContext context, Book book) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(book.title,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.publish, color: Colors.deepPurpleAccent),
+                  title: const Text('Xin đưa lên trang truyện'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    requestToPublish(book);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.visibility, color: Colors.blue),
+                  title: const Text('Xem chi tiết'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => MyBookDetailPage(bookId: book.id)),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit, color: Colors.orange),
+                  title: const Text('Sửa sách'),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => WriteMyBookPage(
+                          bookId: book.id,
+                          initialData: {
+                            'title': book.title,
+                            'author': book.author,
+                            'categories': book.categories,
+                            'description': book.description,
+                            'imageUrl': book.image,
+                          },
+                        ),
+                      ),
+                    );
+                    if (result == true) {
+                      fetchUserBooks();
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete, color: Colors.red),
+                  title: const Text('Xóa sách'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDeleteBook(book);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -84,11 +212,22 @@ class _MyBookState extends State<MyBook> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sách của tôi'),
+        title: const Text('Sách của tôi',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        centerTitle: true,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.deepPurple, Colors.deepPurpleAccent],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit_note),
-            tooltip: 'Viết truyện',
+            icon: const Icon(Icons.add_circle_outline, size: 28, color: Colors.white),
+            tooltip: 'Viết truyện mới',
             onPressed: () {
               Navigator.push(
                 context,
@@ -101,145 +240,112 @@ class _MyBookState extends State<MyBook> {
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : books.isEmpty
-              ? const Center(child: Text('Bạn chưa viết truyện nào.'))
-              : ListView.builder(
+              ? const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.menu_book, size: 80, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text('Bạn chưa viết truyện nào.',
+                          style: TextStyle(fontSize: 16, color: Colors.grey)),
+                    ],
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 100),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                    childAspectRatio: 0.65,
+                  ),
                   itemCount: books.length,
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 16),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: Image.network(book.image,
-                                width: 50, height: 70, fit: BoxFit.cover),
-                            title: Text(book.title),
-                            subtitle: Text(book.author),
-                            trailing: IconButton(
-                              icon: Icon(isExpanded[index]
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down),
-                              onPressed: () {
-                                setState(() {
-                                  isExpanded[index] = !isExpanded[index];
-                                });
-                              },
-                            ),
-                          ),
-                          if (isExpanded[index])
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16.0, vertical: 8),
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  ElevatedButton(
-                                    onPressed: () => requestToPublish(book),
-                                    child:
-                                        const Text('Xin đưa lên trang truyện'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => MyBookDetailPage(
-                                            bookId: book.id,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: const Text('Xem chi tiết'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () async {
-                                      final shouldDelete =
-                                          await showDialog<bool>(
-                                        context: context,
-                                        builder: (context) => AlertDialog(
-                                          title: const Text('Xác nhận xóa'),
-                                          content: const Text(
-                                              'Bạn có chắc chắn muốn xóa sách này không?'),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(context)
-                                                      .pop(false),
-                                              child: const Text('Hủy'),
-                                            ),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(context)
-                                                      .pop(true),
-                                              child: const Text('Xóa'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-
-                                      if (shouldDelete != true) return;
-
-                                      final user =
-                                          FirebaseAuth.instance.currentUser;
-                                      if (user == null) return;
-
-                                      try {
-                                        await FirebaseFirestore.instance
-                                            .collection('users')
-                                            .doc(user.uid)
-                                            .collection('books')
-                                            .doc(book.id)
-                                            .delete();
-
-                                        await fetchUserBooks();
-
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                              content:
-                                                  Text('Xóa sách thành công')),
-                                        );
-                                      } catch (e) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                              content:
-                                                  Text('Lỗi khi xóa sách: $e')),
-                                        );
-                                      }
-                                    },
-                                    child: const Text('Xóa sách'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () async {
-                                      final result = await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => WriteMyBookPage(
-                                            bookId: book.id,
-                                            initialData: {
-                                              'title': book.title,
-                                              'author': book.author,
-                                              'categories': book.categories,
-                                              'description': book.description,
-                                              'imageUrl': book.image,
-                                            },
-                                          ),
-                                        ),
-                                      );
-
-                                      if (result == true) {
-                                        fetchUserBooks(); // Làm mới danh sách sau khi chỉnh sửa
-                                      }
-                                    },
-                                    child: const Text('Sửa sách'),
-                                  ),
-                                ],
+                    return GestureDetector(
+                      onTap: () => _showBookActions(context, book),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.15),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            )
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.network(
+                                book.image,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                  color: Colors.grey[300],
+                                  child: const Icon(Icons.image_not_supported,
+                                      color: Colors.grey),
+                                ),
                               ),
-                            ),
-                        ],
+                              Positioned(
+                                bottom: 0,
+                                left: 0,
+                                right: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.black.withOpacity(0.9),
+                                        Colors.transparent
+                                      ],
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        book.title,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        book.author,
+                                        style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 12),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: CircleAvatar(
+                                  backgroundColor:
+                                      Colors.white.withOpacity(0.9),
+                                  radius: 14,
+                                  child: const Icon(Icons.more_horiz,
+                                      size: 18, color: Colors.deepPurple),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },

@@ -113,79 +113,102 @@ class _HomeState extends State<Home> {
     final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
 
     return Scaffold(
-
-      //chế độ sáng tối
-      backgroundColor: isDarkMode ? Colors.black : const Color(0xFFF5F5F5),
+      backgroundColor: isDarkMode ? Colors.black : const Color(0xFFF8F9FA),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // App Bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Xin chào,",
-                    style: TextStyle(
-                      fontSize: 20,
-                      color: isDarkMode ? Colors.white : Colors.black,
+              // Premium App Bar Header
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Colors.deepPurple, Colors.deepPurpleAccent],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.deepPurple.withOpacity(0.3),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    )
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Xin chào,",
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.white.withOpacity(0.9),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const AttendancePage()),
+                                ).then((_) => fetchUserData());
+                              },
+                              icon: const Icon(Icons.add_circle, color: Colors.amber, size: 20),
+                              label: Text('${user?.coins ?? 0}', style: const TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.deepPurple,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const VipPage()),
+                                );
+                              },
+                              icon: const Icon(Icons.diamond, color: Colors.amber, size: 20),
+                              label: const Text("VIP", style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.deepPurple,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ),
-                  Row(
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AttendancePage()),
-                          ).then((_) => fetchUserData());
-                        },
-                        icon: Icon(Icons.add_circle, color: isDarkMode ? Colors.white70 : Colors.amber),
-                        label: Text('${user?.coins ?? 0}', style: TextStyle(color: isDarkMode ? Colors.white : Colors.black,),),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
+                    const SizedBox(height: 12),
+                    Text(
+                      user?.username ?? 'Người dùng',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const VipPage()),
-                          );
-                        },
-                        icon: Icon(Icons.diamond, color: isDarkMode ? Colors.white70 : Colors.green[700]),
-                        label: Text("VIP", style: TextStyle(color: isDarkMode ? Colors.white : Colors.black,),),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-              Text(
-                user?.username ?? 'Người dùng',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: isDarkMode ? Colors.white : Colors.black,
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
 
               // Level Progress
               _buildCard(
@@ -194,16 +217,16 @@ class _HomeState extends State<Home> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.color_lens, color: isDarkMode ? Colors.white70 : Colors.green[700], size: 30),
-                        const SizedBox(width: 10),
+                        Icon(Icons.color_lens, color: isDarkMode ? Colors.amber : Colors.deepPurpleAccent, size: 28),
+                        const SizedBox(width: 12),
                         Text(
                           "Chế độ hiển thị",
                           style: TextStyle(
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isDarkMode ? Colors.white : Colors.black,
+                            color: isDarkMode ? Colors.white : Colors.black87,
                           ),
                         )
-
                       ],
                     ),
                     ElevatedButton.icon(
@@ -212,11 +235,12 @@ class _HomeState extends State<Home> {
                           Provider.of<ThemeProvider>(context, listen: false).toggleTheme();
                         });
                       },
-                      icon: Icon(isDarkMode ? Icons.wb_sunny : Icons.nightlight_round),
+                      icon: Icon(isDarkMode ? Icons.wb_sunny : Icons.nightlight_round, size: 18),
                       label: Text(isDarkMode ? 'Sáng' : 'Tối'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isDarkMode ? Colors.amber : Colors.blueGrey,
-                        foregroundColor: Colors.white,
+                        backgroundColor: isDarkMode ? Colors.amber : Colors.deepPurple,
+                        foregroundColor: isDarkMode ? Colors.black : Colors.white,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
@@ -226,8 +250,7 @@ class _HomeState extends State<Home> {
                 ),
               ),
 
-
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
 
               // Book Stats
               _buildCard(
@@ -238,17 +261,25 @@ class _HomeState extends State<Home> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.book_outlined, color: isDarkMode ? Colors.white70 : Colors.green[700], size: 30),
-                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.deepPurple.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(Icons.menu_book_rounded, color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent, size: 24),
+                            ),
+                            const SizedBox(width: 16),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('$unlockedCount of $totalCount',
-                                    style: TextStyle(fontWeight: FontWeight.bold,
-                                      color: isDarkMode ? Colors.white : Colors.black,)),
-                                Text('Books unlocked',
+                                Text('$unlockedCount / $totalCount Truyện',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16,
+                                      color: isDarkMode ? Colors.white : Colors.black87,)),
+                                const SizedBox(height: 4),
+                                Text('Đã mở khóa',
                                   style: TextStyle(
-                                    color: isDarkMode ? Colors.white : Colors.black,
+                                    color: isDarkMode ? Colors.white70 : Colors.black54, fontSize: 13,
                                   ),
                                 ),
                               ],
@@ -256,7 +287,7 @@ class _HomeState extends State<Home> {
                           ],
                         ),
                         IconButton(
-                          icon: Icon(Icons.more_horiz, color: isDarkMode ? Colors.white : Colors.black,),
+                          icon: Icon(Icons.arrow_forward_ios, size: 16, color: isDarkMode ? Colors.white54 : Colors.black54,),
                           onPressed: () {
                             Navigator.push(
                               context,
@@ -268,19 +299,23 @@ class _HomeState extends State<Home> {
                         ),
                       ],
                     ),
-                    const Divider(),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Divider(height: 1),
+                    ),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _buildStat(icon: Icons.menu_book, label: 'Books Read', value: '14'),
-                        _buildStat(icon: Icons.timer, label: 'Reading', value: '40 min'),
+                        _buildStat(icon: Icons.auto_stories, label: 'Đã đọc', value: '14'),
+                        Container(width: 1, height: 40, color: Colors.grey.withOpacity(0.2)),
+                        _buildStat(icon: Icons.timer, label: 'Thời gian', value: '40 phút'),
                       ],
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
 
               // Info Section
               _buildCard(
@@ -289,32 +324,28 @@ class _HomeState extends State<Home> {
                   children: [
                     Text(
                       'Thông tin ứng dụng',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: isDarkMode ? Colors.white : Colors.black,),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: isDarkMode ? Colors.white : Colors.black87,),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 16),
                     _buildInfoItem(
-                      icon: Icons.info,
+                      icon: Icons.info_outline,
                       title: 'Về chúng tôi',
-                      content: 'Ứng dụng đọc sách mọi lúc, mọi nơi.',
+                      content: 'Trải nghiệm đọc truyện đỉnh cao mọi lúc, mọi nơi.',
                     ),
                     _buildInfoItem(
-                      icon: Icons.contact_mail,
+                      icon: Icons.contact_support_outlined,
                       title: 'Liên hệ',
-                      content: 'Email: contact@appdocsach.com\nHotline: 0123 456 789',
+                      content: 'Email: contact@nettruyen.com\nHotline: 0123 456 789',
                     ),
                     _buildInfoItem(
-                      icon: Icons.feedback,
-                      title: 'Phản hồi',
-                      content: 'Gửi phản hồi để chúng tôi cải thiện dịch vụ.',
-                    ),
-                    _buildInfoItem(
-                      icon: Icons.star,
-                      title: 'Đánh giá',
-                      content: 'Đánh giá 5 sao để ủng hộ ứng dụng.',
+                      icon: Icons.star_border_rounded,
+                      title: 'Đánh giá ứng dụng',
+                      content: 'Hãy để lại đánh giá 5 sao nếu bạn yêu thích.',
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 80), // Padding for floating bottom nav
             ],
           ),
         ),
@@ -325,18 +356,21 @@ class _HomeState extends State<Home> {
   Widget _buildCard({required Widget child}) {
     final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: isDarkMode ? Colors.black45 : Colors.grey.withOpacity(0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: isDarkMode ? Colors.black.withOpacity(0.3) : Colors.deepPurple.withOpacity(0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
+        border: Border.all(
+          color: isDarkMode ? Colors.white.withOpacity(0.05) : Colors.transparent,
+        )
       ),
       child: child,
     );
@@ -346,12 +380,20 @@ class _HomeState extends State<Home> {
     final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
     return Column(
       children: [
-        Icon(icon, size: 30,
-            color: isDarkMode ? Colors.white70 : Colors.green[700]),
-        const SizedBox(height: 6),
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold,
-          color: isDarkMode ? Colors.white : Colors.black,)),
-        Text(label, style: TextStyle(color: isDarkMode ? Colors.white : Colors.black,),),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.deepPurple.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 24,
+              color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent),
+        ),
+        const SizedBox(height: 12),
+        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16,
+          color: isDarkMode ? Colors.white : Colors.black87,)),
+        const SizedBox(height: 4),
+        Text(label, style: TextStyle(color: isDarkMode ? Colors.white70 : Colors.black54, fontSize: 13),),
       ],
     );
   }
@@ -359,20 +401,27 @@ class _HomeState extends State<Home> {
   Widget _buildInfoItem({required IconData icon, required String title, required String content}) {
     final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: isDarkMode ? Colors.white70 : Colors.green[700], size: 28),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.deepPurple.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent, size: 24),
+          ),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.bold,
-                  color: isDarkMode ? Colors.white : Colors.black,)),
-                const SizedBox(height: 4),
-                Text(content, style: TextStyle(color: isDarkMode ? Colors.white : Colors.black),),
+                Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15,
+                  color: isDarkMode ? Colors.white : Colors.black87,)),
+                const SizedBox(height: 6),
+                Text(content, style: TextStyle(color: isDarkMode ? Colors.white70 : Colors.black54, height: 1.4, fontSize: 13),),
               ],
             ),
           ),

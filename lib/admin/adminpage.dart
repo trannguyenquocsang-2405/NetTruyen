@@ -128,7 +128,10 @@ class _AdminPageState extends State<AdminPage> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const LoginRegisterPage()),
+          MaterialPageRoute(
+              builder: (_) => const LoginRegisterPage(
+                    isLogin: true,
+                  )),
         );
       }
     } catch (e) {
@@ -161,7 +164,8 @@ class _AdminPageState extends State<AdminPage> {
           TextButton.icon(
             onPressed: _confirmLogout,
             icon: const Icon(Icons.logout, size: 20, color: Colors.white),
-            label: const Text('Đăng xuất', style: TextStyle(color: Colors.white)),
+            label:
+                const Text('Đăng xuất', style: TextStyle(color: Colors.white)),
             style: TextButton.styleFrom(
               backgroundColor: Colors.red[400],
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -196,7 +200,9 @@ class _AdminPageState extends State<AdminPage> {
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Lỗi điều hướng đến ${item['title']}: $e')),
+                    SnackBar(
+                        content:
+                            Text('Lỗi điều hướng đến ${item['title']}: $e')),
                   );
                 }
               },
