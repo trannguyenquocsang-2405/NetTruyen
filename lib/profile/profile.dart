@@ -8,6 +8,8 @@ import '../models/usermodel.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // ignore: depend_on_referenced_packages
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import '../darkmode.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key});
@@ -134,6 +136,22 @@ class ProfilePage extends State<Profile> {
                       );
                     }),
                     _buildProfileItem(Icons.settings, "Cài đặt"),
+                    ListTile(
+                      leading: Icon(
+                        Provider.of<ThemeProvider>(context).isDarkMode
+                            ? Icons.nightlight_round
+                            : Icons.wb_sunny,
+                        color: Colors.teal,
+                      ),
+                      title: const Text("Chế độ ban đêm"),
+                      trailing: Switch(
+                        value: Provider.of<ThemeProvider>(context).isDarkMode,
+                        onChanged: (value) {
+                          Provider.of<ThemeProvider>(context, listen: false).toggleTheme();
+                        },
+                        activeColor: Colors.teal,
+                      ),
+                    ),
                     _buildProfileItem(Icons.help_outline, "Trợ giúp & Hỗ trợ"),
                     const SizedBox(height: 30),
                     ElevatedButton.icon(

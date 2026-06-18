@@ -41,9 +41,18 @@ class _SearchState extends State<Search> {
 
       if (mounted) {
         setState(() {
-          user = userDoc.exists
-              ? UserModel.fromMap(userDoc.data() as Map<String, dynamic>)
-              : null;
+          if (userDoc.exists) {
+            user = UserModel.fromMap(userDoc.data() as Map<String, dynamic>);
+          } else {
+            user = UserModel(
+              username: currentUser?.email?.split('@')[0] ?? 'Người dùng',
+              email: currentUser?.email ?? '',
+              password: '',
+            );
+            if (currentUser != null) {
+              FirebaseFirestore.instance.collection('users').doc(currentUser.uid).set(user!.toMap());
+            }
+          }
           isLoading = false;
         });
       }

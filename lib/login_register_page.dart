@@ -111,8 +111,11 @@ class _LoginRegisterPageState extends State<LoginRegisterPage>
           return;
         }
 
+        showLoadingDialog("Đang tạo tài khoản...");
         await _authService.signUp(input, password, displayName);
         await _authService.signOut();
+        Navigator.pop(context);
+        
         _showSnack("✅ Đăng ký thành công! Hãy đăng nhập.");
 
         setState(() {
@@ -134,7 +137,7 @@ class _LoginRegisterPageState extends State<LoginRegisterPage>
         if (context.mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const Home()),
+            MaterialPageRoute(builder: (_) => const MainScreen()),
           );
         }
       }
@@ -166,139 +169,101 @@ class _LoginRegisterPageState extends State<LoginRegisterPage>
     return Stack(
       alignment: Alignment.center,
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 24),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withOpacity(0.2)),
-            gradient: LinearGradient(
-              colors: [
-                Colors.white.withOpacity(0.15),
-                Colors.white.withOpacity(0.05),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              )
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 70),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isLogin ? 'Welcome Back!' : 'Join Us!',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isLogin ? 'Đăng nhập để tiếp tục' : 'Tạo tài khoản mới',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.white70,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    if (!isLogin)
-                      TextField(
-                        controller: _displayNameController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: inputDecoration('Tên người dùng', Icons.person),
-                      ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _emailController,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: inputDecoration('Email', Icons.email),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: inputDecoration('Mật khẩu', Icons.lock),
-                    ),
-                    if (!isLogin) ...[
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _confirmPasswordController,
-                        obscureText: true,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: inputDecoration('Xác nhận mật khẩu', Icons.lock),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    TextButton(
-                      onPressed: _toggleAuthMode,
-                      child: Text(
-                        isLogin
-                            ? 'Bạn chưa có tài khoản? Đăng ký ngay'
-                            : 'Bạn đã có tài khoản? Đăng nhập',
-                        style: const TextStyle(
-                          color: Colors.white, 
-                          fontSize: 14,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10)
-                  ],
+        Card(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          color: Colors.white.withOpacity(0.2),
+          elevation: 10,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isLogin ? 'Đăng Nhập' : 'Đăng Ký',
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 20),
+                if (!isLogin)
+                  TextField(
+                    controller: _displayNameController,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    decoration: inputDecoration('Tên người dùng', Icons.person),
+                  ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _emailController,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  decoration: inputDecoration('Email', Icons.email),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _passwordController,
+                  obscureText: true,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  decoration: inputDecoration('Mật khẩu', Icons.lock),
+                ),
+                if (!isLogin) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _confirmPasswordController,
+                    obscureText: true,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    decoration:
+                        inputDecoration('Xác nhận mật khẩu', Icons.lock),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                TextButton(
+                  onPressed: _toggleAuthMode,
+                  child: Text(
+                    isLogin
+                        ? 'Bạn chưa có tài khoản? Đăng ký'
+                        : 'Bạn đã có tài khoản? Đăng nhập',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+                const SizedBox(height: 10)
+              ],
             ),
           ),
         ),
         Positioned(
-          bottom: 0,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
-              gradient: const LinearGradient(
-                colors: [Colors.deepPurpleAccent, Colors.purple],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          bottom: 20,
+          child: ElevatedButton(
+            onPressed: _handleAuth,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white.withOpacity(0.5),
+              elevation: 5,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: Colors.white),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.deepPurpleAccent.withOpacity(0.5),
-                  blurRadius: 15,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
             ),
-            child: ElevatedButton(
-              onPressed: _handleAuth,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-              ),
-              child: Text(
-                isLogin ? 'ĐĂNG NHẬP' : 'ĐĂNG KÝ',
-                style: const TextStyle(
-                  color: Colors.white, 
-                  fontSize: 16, 
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
+            child: Text(
+              isLogin ? 'Đăng Nhập' : 'Đăng Ký',
+              style: const TextStyle(color: Colors.white, fontSize: 18),
             ),
           ),
         ),
@@ -309,21 +274,15 @@ class _LoginRegisterPageState extends State<LoginRegisterPage>
   InputDecoration inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Colors.white70),
-      prefixIcon: Icon(icon, color: Colors.white70),
-      filled: true,
-      fillColor: Colors.black.withOpacity(0.3),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.transparent),
+      labelStyle: const TextStyle(color: Colors.white),
+      prefixIcon: Icon(icon, color: Colors.white),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.white),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.deepPurpleAccent, width: 2),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.white, width: 2),
       ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      border: const OutlineInputBorder(),
     );
   }
 

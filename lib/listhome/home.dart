@@ -1,16 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:study_app/listhome/attendance_page.dart';
-import 'package:study_app/listhome/buybook_page.dart';
-import 'package:study_app/models/usermodel.dart';
-import 'package:study_app/search/search.dart';
-// ignore: depend_on_referenced_packages
 import 'package:firebase_auth/firebase_auth.dart';
-// ignore: depend_on_referenced_packages
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:study_app/vip/vippage.dart';
 
-import '../darkmode.dart';
+import 'package:study_app/models/usermodel.dart';
+import 'package:study_app/models/bookmodel.dart';
+import 'package:study_app/services/adminservices/bookservice.dart';
+import 'package:study_app/darkmode.dart';
+import 'package:study_app/listhome/attendance_page.dart';
+import 'package:study_app/vip/vippage.dart';
+import 'package:study_app/search/bookdetail.dart';
+import 'package:study_app/listhome/buybook_page.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -21,412 +22,396 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int currentPageIndex = 0;
-
-  bool isDarkMode = false; // trạng thái bật tắt
-
-  //cập nhật 2 thông số để xác định sách đã mở và tổng số sách trong book vipvip
-  int unlockedCount = 0;
-  int totalCount = 0;
-
   UserModel? user;
   bool isLoading = true;
+  late Stream<List<Book>> _booksStream = BookService().getBooks();
+
+  final PageController _pageController = PageController(viewportFraction: 0.9);
+  int _currentBannerIndex = 0;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    fetchUserData(); // Gọi hàm tải dữ liệu khi widget khởi tạo
+    fetchUserData();
+    _startBannerTimer();
   }
 
-  //hàm fetch data để lấy dữ liệu từ firestore
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startBannerTimer() {
+    _timer = Timer.periodic(const Duration(seconds: 4), (Timer timer) {
+      if (_pageController.hasClients) {
+        int nextPage = _currentBannerIndex + 1;
+        if (nextPage >= 5) {
+          nextPage = 0;
+          _pageController.animateToPage(
+            nextPage,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.fastOutSlowIn,
+          );
+        } else {
+          _pageController.animateToPage(
+            nextPage,
+            duration: const Duration(milliseconds: 800),
+            curve: Curves.fastOutSlowIn,
+          );
+        }
+      }
+    });
+  }
+
   Future<void> fetchUserData() async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
-
       if (currentUser == null) {
-        if (mounted) {
-          setState(() {
-            user = null;
-            isLoading = false;
-          });
-        }
+        if (mounted) setState(() => isLoading = false);
         return;
       }
-
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get();
-
-      // Lấy danh sách ID sách đã mở khóa
-      final unlockedSnap = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .collection('unlockedBooks')
-          .get();
-
-      // Lấy tất cả sách cần xu để mở
-      final lockedBooksSnap = await FirebaseFirestore.instance
-          .collection('books')
-          .where('lock', isEqualTo: true)
-          .where('price', isGreaterThan: 0)
-          .get();
-
-      // Lọc sách đã mở khóa trong danh sách cần xu
-      final unlockedBookIds = unlockedSnap.docs.map((doc) => doc.id).toSet();
-      final unlockedLockedBooks = lockedBooksSnap.docs
-          .where((doc) => unlockedBookIds.contains(doc.id))
-          .toList();
-
+      final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get().timeout(const Duration(seconds: 5));
       if (mounted) {
         setState(() {
-          user = userDoc.exists
-              ? UserModel.fromMap(userDoc.data() as Map<String, dynamic>)
-              : null;
-          unlockedCount = unlockedLockedBooks.length;
-          totalCount = lockedBooksSnap.size;
+          if (userDoc.exists) {
+            user = UserModel.fromMap(userDoc.data() as Map<String, dynamic>);
+          } else {
+            // Tự động tạo profile nếu user đăng ký từ bản code cũ bị lỗi lưu nhầm DB
+            user = UserModel(
+              username: currentUser.email?.split('@')[0] ?? 'Người dùng',
+              email: currentUser.email ?? '',
+              password: '',
+            );
+            FirebaseFirestore.instance.collection('users').doc(currentUser.uid).set(user!.toMap());
+          }
           isLoading = false;
         });
       }
     } catch (e) {
-      print("Lỗi khi lấy dữ liệu Firestore: $e");
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không thể tải dữ liệu người dùng')),
-        );
-      }
+      if (mounted) setState(() => isLoading = false);
     }
-  }
-
-  void handleSearch() {
-    Navigator.push(
-        context, MaterialPageRoute(builder: (context) => const Search()));
   }
 
   @override
   Widget build(BuildContext context) {
-    double width = MediaQuery.of(context).size.width;
-    double height = MediaQuery.of(context).size.height;
     final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
+    final bgColor = isDarkMode ? const Color(0xFF121212) : const Color(0xFFF5F7FA);
+    final textColor = isDarkMode ? Colors.white : Colors.black87;
 
     return Scaffold(
-      backgroundColor: isDarkMode ? Colors.black : const Color(0xFFF8F9FA),
+      backgroundColor: bgColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Premium App Bar Header
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Colors.deepPurple, Colors.deepPurpleAccent],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.deepPurple.withOpacity(0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    )
-                  ],
-                ),
+        child: isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Xin chào,",
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: Colors.white.withOpacity(0.9),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const AttendancePage()),
-                                ).then((_) => fetchUserData());
-                              },
-                              icon: const Icon(Icons.add_circle, color: Colors.amber, size: 20),
-                              label: Text('${user?.coins ?? 0}', style: const TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.deepPurple,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const VipPage()),
-                                );
-                              },
-                              icon: const Icon(Icons.diamond, color: Colors.amber, size: 20),
-                              label: const Text("VIP", style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.deepPurple,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      user?.username ?? 'Người dùng',
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Level Progress
-              _buildCard(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.color_lens, color: isDarkMode ? Colors.amber : Colors.deepPurpleAccent, size: 28),
-                        const SizedBox(width: 12),
-                        Text(
-                          "Chế độ hiển thị",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: isDarkMode ? Colors.white : Colors.black87,
-                          ),
-                        )
-                      ],
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          Provider.of<ThemeProvider>(context, listen: false).toggleTheme();
-                        });
-                      },
-                      icon: Icon(isDarkMode ? Icons.wb_sunny : Icons.nightlight_round, size: 18),
-                      label: Text(isDarkMode ? 'Sáng' : 'Tối'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDarkMode ? Colors.amber : Colors.deepPurple,
-                        foregroundColor: isDarkMode ? Colors.black : Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // Book Stats
-              _buildCard(
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.deepPurple.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(Icons.menu_book_rounded, color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent, size: 24),
-                            ),
-                            const SizedBox(width: 16),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('$unlockedCount / $totalCount Truyện',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16,
-                                      color: isDarkMode ? Colors.white : Colors.black87,)),
-                                const SizedBox(height: 4),
-                                Text('Đã mở khóa',
-                                  style: TextStyle(
-                                    color: isDarkMode ? Colors.white70 : Colors.black54, fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.arrow_forward_ios, size: 16, color: isDarkMode ? Colors.white54 : Colors.black54,),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => BuyBookPage(currentUser: user),
-                              ),
-                            ).then((_) => fetchUserData());
-                          },
-                        ),
-                      ],
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Divider(height: 1),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildStat(icon: Icons.auto_stories, label: 'Đã đọc', value: '14'),
-                        Container(width: 1, height: 40, color: Colors.grey.withOpacity(0.2)),
-                        _buildStat(icon: Icons.timer, label: 'Thời gian', value: '40 phút'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // Info Section
-              _buildCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Thông tin ứng dụng',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: isDarkMode ? Colors.white : Colors.black87,),
-                    ),
+                    _buildHeader(isDarkMode),
                     const SizedBox(height: 16),
-                    _buildInfoItem(
-                      icon: Icons.info_outline,
-                      title: 'Về chúng tôi',
-                      content: 'Trải nghiệm đọc truyện đỉnh cao mọi lúc, mọi nơi.',
-                    ),
-                    _buildInfoItem(
-                      icon: Icons.contact_support_outlined,
-                      title: 'Liên hệ',
-                      content: 'Email: contact@nettruyen.com\nHotline: 0123 456 789',
-                    ),
-                    _buildInfoItem(
-                      icon: Icons.star_border_rounded,
-                      title: 'Đánh giá ứng dụng',
-                      content: 'Hãy để lại đánh giá 5 sao nếu bạn yêu thích.',
-                    ),
+                    _buildStreamContent(isDarkMode, textColor),
+                    const SizedBox(height: 80), // Padding cho bottom nav bar
                   ],
                 ),
               ),
-              const SizedBox(height: 80), // Padding for floating bottom nav
+      ),
+    );
+  }
+
+  Widget _buildHeader(bool isDarkMode) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: Colors.teal,
+                child: Icon(Icons.person, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Xin chào,", style: TextStyle(fontSize: 13, color: isDarkMode ? Colors.grey[400] : Colors.grey[600])),
+                  Text(
+                    user?.username ?? 'Người dùng',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDarkMode ? Colors.white : Colors.black87),
+                  ),
+                ],
+              ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCard({required Widget child}) {
-    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: isDarkMode ? Colors.black.withOpacity(0.3) : Colors.deepPurple.withOpacity(0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+          Row(
+            children: [
+              _buildHeaderBadge(Icons.monetization_on, '${user?.coins ?? 0}', Colors.amber, () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendancePage())).then((_) => fetchUserData());
+              }, isDarkMode),
+              const SizedBox(width: 8),
+              _buildHeaderBadge(Icons.diamond, 'VIP', Colors.green, () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const VipPage()));
+              }, isDarkMode),
+            ],
           ),
         ],
-        border: Border.all(
-          color: isDarkMode ? Colors.white.withOpacity(0.05) : Colors.transparent,
-        )
       ),
-      child: child,
     );
   }
 
-  Widget _buildStat({required IconData icon, required String label, required String value}) {
-    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
+  Widget _buildHeaderBadge(IconData icon, String label, Color iconColor, VoidCallback onTap, bool isDarkMode) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isDarkMode ? Colors.grey[800] : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            if (!isDarkMode)
+              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: iconColor),
+            const SizedBox(width: 4),
+            Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: isDarkMode ? Colors.white : Colors.black87)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStreamContent(bool isDarkMode, Color textColor) {
+    return StreamBuilder<List<Book>>(
+      stream: _booksStream,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+        }
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const Center(child: Text("Chưa có truyện nào."));
+        }
+
+        List<Book> books = snapshot.data!;
+        // Lấy dữ liệu cho các mục
+        List<Book> bannerBooks = books.take(5).toList();
+        List<Book> newBooks = books.reversed.take(8).toList();
+        List<Book> recommendBooks = books.where((b) => b.categories.contains("Fantasy") || b.categories.contains("Action")).toList();
+        if (recommendBooks.isEmpty) recommendBooks = books.take(8).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildBanner(bannerBooks, isDarkMode),
+            const SizedBox(height: 24),
+            _buildQuickCategories(isDarkMode, textColor),
+            const SizedBox(height: 24),
+            _buildHorizontalSection("Mới Cập Nhật", newBooks, isDarkMode, textColor),
+            const SizedBox(height: 24),
+            _buildHorizontalSection("Truyện Đề Cử", recommendBooks, isDarkMode, textColor),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBanner(List<Book> books, bool isDarkMode) {
     return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.deepPurple.withOpacity(0.1),
-            shape: BoxShape.circle,
+        SizedBox(
+          height: 180,
+          child: PageView.builder(
+            controller: _pageController,
+            onPageChanged: (index) {
+              setState(() {
+                _currentBannerIndex = index;
+              });
+            },
+            itemCount: books.length,
+            itemBuilder: (context, index) {
+              final book = books[index];
+              return GestureDetector(
+                onTap: () {
+                  if (user != null) {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => BookDetailPage(book: book, currentUser: user!)));
+                  }
+                },
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 5)),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(book.image, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(color: Colors.grey),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Colors.black.withOpacity(0.8), Colors.transparent],
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 16,
+                          left: 16,
+                          right: 16,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(8)),
+                                child: const Text("HOT", style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(book.title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(book.author, style: const TextStyle(color: Colors.white70, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-          child: Icon(icon, size: 24,
-              color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent),
         ),
         const SizedBox(height: 12),
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16,
-          color: isDarkMode ? Colors.white : Colors.black87,)),
-        const SizedBox(height: 4),
-        Text(label, style: TextStyle(color: isDarkMode ? Colors.white70 : Colors.black54, fontSize: 13),),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(books.length, (index) {
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: _currentBannerIndex == index ? 16 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: _currentBannerIndex == index ? Colors.teal : Colors.grey.withOpacity(0.4),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            );
+          }),
+        ),
       ],
     );
   }
 
-  Widget _buildInfoItem({required IconData icon, required String title, required String content}) {
-    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
+  Widget _buildQuickCategories(bool isDarkMode, Color textColor) {
+    List<Map<String, dynamic>> cats = [
+      {'icon': Icons.local_fire_department, 'name': 'Hot', 'color': Colors.redAccent, 'action': () {}},
+      {'icon': Icons.new_releases, 'name': 'Mới', 'color': Colors.blueAccent, 'action': () {}},
+      {'icon': Icons.lock_open, 'name': 'Mở khoá', 'color': Colors.orangeAccent, 'action': () {
+        if (user != null) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => BuyBookPage(currentUser: user))).then((_) => fetchUserData());
+        }
+      }},
+      {'icon': Icons.flash_on, 'name': 'Action', 'color': Colors.teal, 'action': () {}},
+    ];
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.deepPurple.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: isDarkMode ? Colors.deepPurple[200] : Colors.deepPurpleAccent, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: cats.map((c) {
+          return GestureDetector(
+            onTap: c['action'],
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15,
-                  color: isDarkMode ? Colors.white : Colors.black87,)),
-                const SizedBox(height: 6),
-                Text(content, style: TextStyle(color: isDarkMode ? Colors.white70 : Colors.black54, height: 1.4, fontSize: 13),),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: isDarkMode ? Colors.grey[850] : Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      if (!isDarkMode) BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: Icon(c['icon'], color: c['color'], size: 28),
+                ),
+                const SizedBox(height: 8),
+                Text(c['name'], style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
-          ),
-        ],
+          );
+        }).toList(),
       ),
+    );
+  }
+
+  Widget _buildHorizontalSection(String title, List<Book> books, bool isDarkMode, Color textColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor)),
+              Text("Xem thêm", style: TextStyle(fontSize: 13, color: isDarkMode ? Colors.tealAccent : Colors.teal, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 220,
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: books.length,
+            itemBuilder: (context, index) {
+              final book = books[index];
+              return GestureDetector(
+                onTap: () {
+                  if (user != null) {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => BookDetailPage(book: book, currentUser: user!)));
+                  }
+                },
+                child: Container(
+                  width: 120,
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          book.image,
+                          width: 120,
+                          height: 160,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(width: 120, height: 160, color: Colors.grey),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(book.title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textColor), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(book.author, style: const TextStyle(fontSize: 12, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

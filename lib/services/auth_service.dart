@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthService {
   final FirebaseAuth auth = FirebaseAuth.instance;
@@ -16,17 +17,24 @@ class AuthService {
         email: email,
         password: password,
       );
-      await cred.user?.sendEmailVerification();
-      final fcmToken = await FirebaseMessaging.instance.getToken();
-      await _database.child('users/${cred.user?.uid}').set({
-        'email': email,
-        'displayName':
-            displayName.isNotEmpty ? displayName : email.split('@')[0],
-        'photoUrl': '',
-        'bio': '',
-        'fcmToken': fcmToken,
-        'createdAt': ServerValue.timestamp,
-      });
+      await cred.user?.sendEmailVerification().timeout(const Duration(seconds: 5));
+      try {
+        final fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
+        
+        // Save user to Firestore instead of Realtime DB so Home can fetch it
+        await FirebaseFirestore.instance.collection('users').doc(cred.user?.uid).set({
+          'email': email,
+          'displayName':
+              displayName.isNotEmpty ? displayName : email.split('@')[0],
+          'photoUrl': '',
+          'bio': '',
+          'fcmToken': fcmToken,
+          'coins': 0, // Add default coins
+          'createdAt': FieldValue.serverTimestamp(),
+        }).timeout(const Duration(seconds: 5));
+      } catch (e) {
+        print('Lỗi phụ khi tạo data user: $e');
+      }
       return cred;
     } catch (e) {
       print('Lỗi đăng ký email: $e');
@@ -36,13 +44,26 @@ class AuthService {
 
   Future<UserCredential> signIn(String email, String password) async {
     try {
+      print('Bắt đầu xác thực email/pass...');
       final cred = await auth.signInWithEmailAndPassword(
         email: email,
         password: password,
-      );
-      final fcmToken = await FirebaseMessaging.instance.getToken();
-      await _database.child('users/${cred.user?.uid}/fcmToken').set(fcmToken);
-      print('Đăng nhập thành công: ${cred.user?.uid}');
+      ).timeout(const Duration(seconds: 15), onTimeout: () {
+        throw Exception('Quá thời gian xác thực tài khoản Firebase Auth');
+      });
+      
+      print('Xác thực thành công. Lấy FCM Token...');
+      try {
+        final fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
+        if (fcmToken != null) {
+          print('Lưu FCM Token vào Realtime Database...');
+          await _database.child('users/${cred.user?.uid}/fcmToken').set(fcmToken).timeout(const Duration(seconds: 5));
+        }
+      } catch (e) {
+        print('Lỗi khi lấy/lưu FCM Token (bỏ qua): $e');
+      }
+      
+      print('Đăng nhập hoàn tất: ${cred.user?.uid}');
       return cred;
     } catch (e) {
       print('Lỗi đăng nhập: $e');

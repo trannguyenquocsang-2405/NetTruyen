@@ -34,20 +34,34 @@ class _ForumState extends State<Forum> {
         final doc = await FirebaseFirestore.instance
             .collection('users')
             .doc(currentUser.uid)
-            .get();
-        if (doc.exists) {
+            .get()
+            .timeout(const Duration(seconds: 5));
+        if (mounted) {
           setState(() {
-            user = UserModel(
-              username: doc['username'],
-              email: doc['email'],
-              password: '',
-            );
+            if (doc.exists) {
+              user = UserModel(
+                username: doc['username'],
+                email: doc['email'],
+                password: '',
+              );
+            }
+            isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
             isLoading = false;
           });
         }
       }
     } catch (e) {
       print('Lỗi khi tải user: $e');
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -161,10 +175,11 @@ class _ForumState extends State<Forum> {
                           .orderBy('timestamp', descending: true)
                           .snapshots(),
                       builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Đã có lỗi xảy ra: ${snapshot.error}'));
                         }
 
                         final docs = snapshot.data?.docs ?? [];
